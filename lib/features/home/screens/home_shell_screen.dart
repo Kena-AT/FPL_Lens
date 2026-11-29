@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/tokens.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../squad/screens/squad_screen.dart';
 import '../../squad/providers/squad_provider.dart';
 import 'home_screen.dart';
@@ -19,11 +19,13 @@ class HomeShellScreen extends ConsumerStatefulWidget {
 
 class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   late int _currentIndex;
+  late final Set<int> _visitedTabs;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _visitedTabs = {_currentIndex};
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final squadState = ref.read(squadNotifierProvider);
       if (!squadState.isLoading && squadState.lastSyncTime == null) {
@@ -32,32 +34,45 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     });
   }
 
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    SquadScreen(),
-    LineupScreen(),
-    TransferLabScreen(),
-  ];
+  Widget _buildTab(int index) {
+    if (!_visitedTabs.contains(index)) {
+      return const SizedBox.shrink();
+    }
+    switch (index) {
+      case 0:
+        return const HomeScreen();
+      case 1:
+        return const SquadScreen();
+      case 2:
+        return const LineupScreen();
+      case 3:
+        return const TransferLabScreen();
+      default:
+        return const HomeScreen();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
+      backgroundColor: colors.bgBase,
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: List.generate(4, _buildTab),
       ),
       bottomNavigationBar: Container(
         height: 64,
-        decoration: const BoxDecoration(
-          color: AppTokens.bgSurface,
-          border: Border(top: BorderSide(color: AppTokens.borderSubtle)),
+        decoration: BoxDecoration(
+          color: colors.bgSurface,
+          border: Border(top: BorderSide(color: colors.borderSubtle)),
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
           onTap: (index) {
             setState(() {
               _currentIndex = index;
+              _visitedTabs.add(index);
             });
             if (index == 2) {
               // Lineup tab: check for any recent lineup changes
@@ -67,8 +82,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.transparent,
           elevation: 0,
-          selectedItemColor: AppTokens.neonPrimary,
-          unselectedItemColor: AppTokens.textSecondary,
+          selectedItemColor: colors.accent,
+          unselectedItemColor: colors.textSecondary,
           selectedFontSize: 12,
           unselectedFontSize: 12,
           showSelectedLabels: true,

@@ -43,9 +43,8 @@ class _PurchasePricesScreenState extends ConsumerState<PurchasePricesScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
       appBar: AppBar(
-        title: const Text('Purchase prices', style: AppTextStyles.title),
+        title: const Text('Purchase prices'),
         actions: [
           TextButton(
             onPressed: () {

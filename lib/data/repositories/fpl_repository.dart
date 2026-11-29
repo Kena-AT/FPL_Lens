@@ -20,7 +20,7 @@ class DerivedPlayerPrice {
 }
 
 abstract class IFplRepository {
-  Future<EntryModel> getEntry(int teamId);
+  Future<EntryModel> getEntry(int teamId, {bool force = false});
   Future<SquadPicksResponse> getSquad(int teamId, {int? gw, bool force = false});
   Future<HistoryResponse> getHistory(int teamId);
   Future<List<TransferItemModel>> getTransfers(int teamId);
@@ -55,9 +55,12 @@ class FplRepository implements IFplRepository {
   Dio get _dio => _dioOverride ?? _apiClient?.dio ?? Dio();
 
   @override
-  Future<EntryModel> getEntry(int teamId) async {
+  Future<EntryModel> getEntry(int teamId, {bool force = false}) async {
     try {
-      final response = await _dio.get('/api/v1/fpl/entry/$teamId');
+      final response = await _dio.get(
+        '/api/v1/fpl/entry/$teamId',
+        queryParameters: force ? {'force': true} : null,
+      );
       return EntryModel.fromJson(response.data as Map<String, dynamic>);
     } catch (e) {
       throw ErrorMapper.fromException(e);

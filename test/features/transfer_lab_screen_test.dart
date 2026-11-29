@@ -113,8 +113,8 @@ void main() {
 
     expect(find.text('PROJECTED LINEUP'), findsOneWidget);
 
-    // Switch to Horizon 3
-    await tester.tap(find.text('H3'));
+    // Switch to 3-GW planning window
+    await tester.tap(find.text('3 GWs'));
     await tester.pump();
     for (int i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -122,8 +122,8 @@ void main() {
     }
     expect(find.text('PROJECTED LINEUP'), findsOneWidget);
 
-    // Switch to Horizon 5
-    await tester.tap(find.text('H5'));
+    // Switch to 5-GW planning window
+    await tester.tap(find.text('5 GWs'));
     await tester.pump();
     for (int i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));

@@ -28,7 +28,7 @@ class MockFplRepository extends FplRepository {
   MockFplRepository() : super(dio: null);
 
   @override
-  Future<EntryModel> getEntry(int teamId) async {
+  Future<EntryModel> getEntry(int teamId, {bool force = false}) async {
     return const EntryModel(
       id: 12345,
       name: 'Redesign FC',
