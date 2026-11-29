@@ -73,6 +73,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
               children: [
                 // View Switcher (Pitch / List) & Freshness
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.screenGutter,
                     vertical: AppTokens.space8,
@@ -81,8 +82,11 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
                     color: AppTokens.bgSurface,
                     border: Border(bottom: BorderSide(color: AppTokens.borderSubtle)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppTokens.space8,
+                    runSpacing: AppTokens.space8,
                     children: [
                       SegmentedButton<SquadViewMode>(
                         segments: const [

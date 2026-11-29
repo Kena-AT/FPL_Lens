@@ -70,6 +70,37 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppTokens.screenGutter),
           children: [
+            // Sync failure banner so refresh errors are never silent
+            if (squadState.step == SquadLoadingStep.failed &&
+                squadState.errorMessage != null) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: AppTokens.space16),
+                padding: const EdgeInsets.all(AppTokens.space12),
+                decoration: BoxDecoration(
+                  color: AppTokens.statusError.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                  border: Border.all(color: AppTokens.statusError.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: AppTokens.statusError, size: 20),
+                    const SizedBox(width: AppTokens.space8),
+                    Expanded(
+                      child: Text(
+                        'Refresh failed: ${squadState.errorMessage}',
+                        style: AppTextStyles.caption.copyWith(color: AppTokens.statusError),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          ref.read(squadNotifierProvider.notifier).refreshSquad(force: true),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Unconfirmed prices banner if any need confirming
             if (squadState.unconfirmedCount > 0) ...[
               GestureDetector(
@@ -182,8 +213,11 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   const Text('Projected total', style: AppTextStyles.headline),
                   const SizedBox(height: AppTokens.space4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppTokens.space12,
+                    runSpacing: AppTokens.space4,
                     children: [
                       Text(
                         '--',

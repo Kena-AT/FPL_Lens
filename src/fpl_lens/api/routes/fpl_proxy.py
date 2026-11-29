@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -38,6 +39,7 @@ def _verify_team_ownership(user: User, team_id: int) -> None:
 async def get_team_entry(
     team_id: int,
     request: Request,
+    force: bool = Query(default=False, description="Bypass cache"),
     user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -58,9 +60,10 @@ async def get_team_entry(
     _verify_team_ownership(user, team_id)
 
     cache_key = f"fpl:entry:{team_id}"
-    cached = get_cached_value(db, cache_key)
-    if cached is not None:
-        return JSONResponse(content=cached, headers={"X-Data-Status": "FRESH"})
+    if not force:
+        cached = get_cached_value(db, cache_key)
+        if cached is not None:
+            return JSONResponse(content=cached, headers={"X-Data-Status": "FRESH"})
 
     try:
         data = await fpl_client.get_entry(team_id)
@@ -147,27 +150,52 @@ async def get_team_squad(
     """
     _verify_team_ownership(user, team_id)
 
-    target_gw = gw
-    if target_gw is None or target_gw > 38 or target_gw < 1:
-        # Resolve current gameweek from DB (official PL gameweeks 1-38)
-        stmt: Any = (
+    target_gw = gw if (gw is not None and 1 <= gw <= 38) else None
+    if target_gw is None or force:
+        # Ping FPL entry to discover the team's live current_event
+        try:
+            entry = await fpl_client.get_entry(team_id)
+            if entry is not None:
+                set_cached_value(
+                    db,
+                    f"fpl:entry:{team_id}",
+                    entry,
+                    ttl_seconds=settings.FPL_ENTRY_CACHE_TTL_SECONDS,
+                )
+                cur_event = entry.get("current_event")
+                if isinstance(cur_event, int) and 1 <= cur_event <= 38:
+                    if target_gw is None or cur_event > target_gw:
+                        target_gw = cur_event
+        except UpstreamUnavailableError as exc:
+            logger.warning(
+                "FPL upstream error during get_entry(%d) in get_team_squad: %s",
+                team_id,
+                exc,
+            )
+
+    if target_gw is None:
+        # Resolve current gameweek from DB using wall-clock deadline first, then is_current
+        now = datetime.now(UTC)
+        latest_stmt: Any = (
             select(Gameweek.id)
             .where(
-                Gameweek.is_current.is_(True),
+                Gameweek.deadline_time <= now,
                 cast(ColumnElement[bool], Gameweek.id <= 38),
             )
+            .order_by(Gameweek.deadline_time.desc())
             .limit(1)
         )
-        current_gw_id = db.execute(stmt).scalar_one_or_none()
-        if current_gw_id is not None:
-            target_gw = current_gw_id
-        else:
-            entry = await fpl_client.get_entry(team_id)
-            cur_event = entry.get("current_event") if entry else None
-            if isinstance(cur_event, int) and 1 <= cur_event <= 38:
-                target_gw = cur_event
-            else:
-                target_gw = 1
+        target_gw = db.execute(latest_stmt).scalar_one_or_none()
+        if target_gw is None:
+            stmt: Any = (
+                select(Gameweek.id)
+                .where(
+                    Gameweek.is_current.is_(True),
+                    cast(ColumnElement[bool], Gameweek.id <= 38),
+                )
+                .limit(1)
+            )
+            target_gw = db.execute(stmt).scalar_one_or_none() or 1
 
     cache_key = f"fpl:entry:{team_id}:squad:{target_gw}"
     if not force:

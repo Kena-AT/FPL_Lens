@@ -205,14 +205,21 @@ class SquadNotifier extends StateNotifier<SquadState> {
         } catch (_) {}
       }
 
+      final lastSync = syncStr != null ? DateTime.tryParse(syncStr) : null;
       state = state.copyWith(
         bankTenths: bankStr != null ? int.tryParse(bankStr) : null,
         squadValueTenths: valStr != null ? int.tryParse(valStr) : null,
         freeTransfers: ftStr != null ? int.tryParse(ftStr) : null,
         currentGameweek: curGw,
         nextGameweek: nextGw,
-        lastSyncTime: syncStr != null ? DateTime.tryParse(syncStr) : null,
+        lastSyncTime: lastSync,
       );
+
+      // Always ping on launch to discover the current team and newest gameweek
+      final teamId = await _secureStore.getFplTeamId();
+      if (teamId != null && mounted && !state.isLoading) {
+        Future.microtask(() => refreshSquad(force: true));
+      }
     } catch (_) {}
   }
 
@@ -233,7 +240,7 @@ class SquadNotifier extends StateNotifier<SquadState> {
     // --- STEP 1: Team details ---
     EntryModel? entry;
     try {
-      entry = await _fplRepo.getEntry(teamId);
+      entry = await _fplRepo.getEntry(teamId, force: force);
       state = state.copyWith(
         entry: entry,
         step: SquadLoadingStep.step2SquadPicks,

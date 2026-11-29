@@ -5,12 +5,14 @@ Serves published projection bundles, player lookups, current gameweeks, fixtures
 
 import hashlib
 import json
+import time
 from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from fpl_lens.api.deps import get_current_active_user
@@ -19,6 +21,8 @@ from fpl_lens.db.models import Fixture, Gameweek, Player, PublishedProjection, T
 from fpl_lens.db.session import get_db
 from fpl_lens.engine.attribution import AttributionEngine
 from fpl_lens.logging import logger
+from fpl_lens.services.fpl_client import UpstreamUnavailableError, fpl_client
+from fpl_lens.services.ingestion import run_bootstrap_job
 
 router = APIRouter(tags=["Projections & Reference"])
 
@@ -198,30 +202,76 @@ def get_player_projection(
 
 
 @router.get("/gameweeks/current")
-def get_current_gameweek(db: Session = Depends(get_db)) -> JSONResponse:
+async def get_current_gameweek(db: Session = Depends(get_db)) -> JSONResponse:
     """
-    Returns current and next gameweek metadata.
+    Returns current and next gameweek metadata, advancing from stale DB flags
+    using wall-clock time and opportunistically refreshing bootstrap data
+    (respecting the 10-minute upstream throttle) when the DB is behind.
     """
     current_gw = db.query(Gameweek).filter(Gameweek.is_current.is_(True)).first()
     next_gw = db.query(Gameweek).filter(Gameweek.is_next.is_(True)).first()
 
     now = datetime.now(UTC)
-    if not current_gw:
-        current_gw = (
-            db.query(Gameweek)
-            .filter(Gameweek.finished.is_(True))
-            .order_by(Gameweek.id.desc())
-            .first()
-        )
+    db_stale = (
+        not next_gw
+        or not current_gw
+        or (next_gw.deadline_time is not None and next_gw.deadline_time < now)
+    )
+    if db_stale:
+        last_bs = fpl_client.last_bootstrap_time
+        throttle = fpl_client.bootstrap_throttle_seconds
+        if last_bs is None or (time.monotonic() - last_bs) >= throttle:
+            try:
+                await run_bootstrap_job(db)
+                current_gw = db.query(Gameweek).filter(Gameweek.is_current.is_(True)).first()
+                next_gw = db.query(Gameweek).filter(Gameweek.is_next.is_(True)).first()
+            except (UpstreamUnavailableError, SQLAlchemyError, RuntimeError, ValueError) as exc:
+                logger.warning("Opportunistic bootstrap refresh in /gameweeks/current failed: %s", exc)
 
-    if not next_gw or (next_gw.finished and next_gw.deadline_time and next_gw.deadline_time < now):
-        # Fallback to earliest unfinished gameweek
-        next_gw = (
+    if not next_gw or (next_gw.deadline_time and next_gw.deadline_time < now):
+        # Advance to earliest upcoming gameweek based on wall-clock deadline
+        upcoming = (
             db.query(Gameweek)
-            .filter(Gameweek.finished.is_(False))
-            .order_by(Gameweek.id.asc())
+            .filter(Gameweek.deadline_time > now)
+            .order_by(Gameweek.deadline_time.asc())
             .first()
         )
+        if upcoming is not None:
+            next_gw = upcoming
+        elif not next_gw:
+            next_gw = (
+                db.query(Gameweek)
+                .filter(Gameweek.finished.is_(False))
+                .order_by(Gameweek.id.asc())
+                .first()
+            )
+
+    if not current_gw or (
+        next_gw is not None
+        and current_gw.id >= next_gw.id
+        and next_gw.deadline_time
+        and next_gw.deadline_time > now
+    ) or (
+        current_gw.deadline_time
+        and next_gw is not None
+        and next_gw.id > current_gw.id + 1
+    ):
+        # Advance current_gw to the most recent gameweek whose deadline has passed
+        latest_started = (
+            db.query(Gameweek)
+            .filter(Gameweek.deadline_time <= now)
+            .order_by(Gameweek.deadline_time.desc())
+            .first()
+        )
+        if latest_started is not None:
+            current_gw = latest_started
+        elif not current_gw:
+            current_gw = (
+                db.query(Gameweek)
+                .filter(Gameweek.finished.is_(True))
+                .order_by(Gameweek.id.desc())
+                .first()
+            )
 
     def serialize_gw(gw: Gameweek | None) -> dict[str, Any] | None:
         if not gw:
@@ -241,7 +291,7 @@ def get_current_gameweek(db: Session = Depends(get_db)) -> JSONResponse:
             "current": serialize_gw(current_gw),
             "next": serialize_gw(next_gw),
         },
-        headers={"Cache-Control": "public, max-age=60"},
+        headers={"Cache-Control": "no-cache"},
     )
 
 
