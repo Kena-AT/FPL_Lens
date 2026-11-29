@@ -130,12 +130,23 @@ def test_classify_trigger_reason_windows(db_session: Session):
         gw_row.is_next = False
         gw_row.is_current = True
         gw_row.finished = True
+        next_gw_far = Gameweek(
+            id=1000,
+            name="Test Gameweek 1000",
+            deadline_time=now + timedelta(days=5),
+            finished=False,
+            is_current=False,
+            is_next=True,
+        )
+        db_session.merge(next_gw_far)
         db_session.commit()
         reason, gw_id = classify_trigger_reason(db_session, now)
         assert reason == "post_gw"
         assert gw_id == 999
     finally:
-        db_session.query(Gameweek).filter(Gameweek.id == 999).delete(synchronize_session=False)
+        db_session.query(Gameweek).filter(Gameweek.id.in_([999, 1000])).delete(
+            synchronize_session=False
+        )
         for eg in existing_next:
             eg.is_next = True
         for eg in existing_current:
