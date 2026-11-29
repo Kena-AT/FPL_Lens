@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/engine/layer3/chip_engine_v2.dart';
+import '../../../core/engine/layer3/transfer_engine_v2.dart';
+import '../../../core/optimiser/lineup_optimiser.dart';
 import '../../../core/optimiser/player_candidate.dart';
 import '../../../core/optimiser/transfer_optimiser.dart';
 import '../../../core/theme/text_styles.dart';
@@ -33,12 +38,32 @@ class _OptimizationWorkerParams {
 }
 
 TransferMove _runOptimizationWorker(_OptimizationWorkerParams params) {
-  return TransferOptimiser.optimizeTransfersHorizon1(
+  final rec = TransferEngineV2.recommend(
     currentSquad: params.currentSquad,
     availablePool: params.availablePool,
     bankTenths: params.bankTenths,
     freeTransfersAvailable: params.freeTransfersAvailable,
-    strategy: params.strategy,
+    allowDoubleSwaps: params.strategy != TransferStrategy.singleOnly,
+  );
+  final lr = rec.lineupResult;
+  final mappedLineup = LineupResult(
+    startingXi: lr.startingXi,
+    captain: lr.captain,
+    viceCaptain: lr.viceCaptain,
+    bench: lr.bench,
+    formation: lr.formation,
+    totalExpectedPoints: double.parse(lr.expectedPoints.toStringAsFixed(1)),
+    captaincyScore: lr.captain.xp,
+    benchOrderScore: 0.0,
+    isQuickModeFallback: lr.usedApproximation,
+  );
+  return TransferMove(
+    transfersOut: rec.transfersOut,
+    transfersIn: rec.transfersIn,
+    hitCost: rec.hitCost,
+    netExpectedPoints: mappedLineup.totalExpectedPoints - rec.hitCost,
+    lineupResult: mappedLineup,
+    horizon: 1,
   );
 }
 
@@ -163,7 +188,7 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
           sellingPriceTenths: cost,
           xp: double.parse(xp.toStringAsFixed(1)),
           pStart: double.parse(pStart.toStringAsFixed(2)),
-          pSub: 0.05,
+          pSub: double.parse(math.min(0.05, 1.0 - pStart).toStringAsFixed(2)),
         ));
       }
 
@@ -271,13 +296,34 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
           ? await compute(_runOptimizationWorker, workerParams)
           : _runOptimizationWorker(workerParams);
 
-      final chips = TransferOptimiser.evaluateChips(
+      final v2Chips = ChipEngineV2.evaluateAll(
         currentSquad: currentSquad,
         availablePool: pool,
         bankTenths: squadState.bankTenths,
-        freeTransfersAvailable: squadState.freeTransfers,
-        recommendedMove: h1Move,
+        currentGameweek: squadState.nextGameweek?.id ?? squadState.currentGameweek?.id ?? 2,
+        availableChips: {
+          FplChip.tripleCaptain,
+          FplChip.benchBoost,
+          FplChip.wildcard,
+          FplChip.freeHit,
+        },
       );
+      final chips = v2Chips.map((c) {
+        final title = switch (c.chip) {
+          FplChip.tripleCaptain => 'Triple Captain',
+          FplChip.benchBoost => 'Bench Boost',
+          FplChip.wildcard => 'Wildcard',
+          FplChip.freeHit => 'Free Hit',
+        };
+        return ChipRecommendation(
+          chip: c.chip,
+          title: title,
+          isRecommended: c.status == ChipDecisionStatus.recommended,
+          projectedGain: double.parse(c.counterfactualGain.toStringAsFixed(1)),
+          recommendedPlayerName: c.targetPlayerName,
+          reason: c.reason,
+        );
+      }).toList();
 
       if (!mounted) return;
       setState(() {
