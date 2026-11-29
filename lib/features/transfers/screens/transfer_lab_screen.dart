@@ -10,8 +10,10 @@ import '../../../core/engine/layer3/transfer_engine_v2.dart';
 import '../../../core/optimiser/lineup_optimiser.dart';
 import '../../../core/optimiser/player_candidate.dart';
 import '../../../core/optimiser/transfer_optimiser.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/candidate_picker.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/hit_warning.dart';
@@ -477,12 +479,16 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final squadState = ref.watch(squadNotifierProvider);
 
     if (!squadState.hasSquad || squadState.squad.length != 15) {
       return Scaffold(
-        backgroundColor: AppTokens.bgBase,
-        appBar: AppBar(title: const Text('Transfer Lab'), backgroundColor: AppTokens.bgBase),
+        backgroundColor: colors.bgBase,
+        appBar: AppBar(
+          title: Text('Transfer Lab', style: AppTextStyles.title.copyWith(color: colors.textPrimary)),
+          backgroundColor: colors.bgBase,
+        ),
         body: Center(
           child: EmptyState(
             icon: Icons.swap_horiz_outlined,
@@ -498,113 +504,165 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
     final bankStr = '£${(squadState.bankTenths / 10.0).toStringAsFixed(1)}m';
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
+      backgroundColor: colors.bgBase,
       appBar: AppBar(
-        title: const Text('Transfer Lab', style: AppTextStyles.headline),
-        backgroundColor: AppTokens.bgBase,
+        title: Text('Transfer Lab', style: AppTextStyles.title.copyWith(color: colors.textPrimary)),
+        backgroundColor: colors.bgBase,
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.grid_on_rounded, color: AppTokens.goldPrimary),
+            icon: Icon(Icons.grid_on_rounded, color: colors.textSecondary),
             tooltip: 'Squad Fixture Heatmap',
             onPressed: () => context.push('/heatmap'),
-          ),
-          IconButton(
-            icon: _isOptimizing
-                ? const SizedBox(
-                    width: 20.0,
-                    height: 20.0,
-                    child: CircularProgressIndicator(strokeWidth: 2.0, color: AppTokens.neonPrimary),
-                  )
-                : const Icon(Icons.auto_awesome_rounded, color: AppTokens.neonPrimary),
-            tooltip: 'Run Transfer Optimiser',
-            onPressed: _isOptimizing ? null : _runOptimiser,
           ),
         ],
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppTokens.space24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Strategy Selector (Optimal, 1 Transfer, Multi-Transfer)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: 4.0),
+            // 1. Compact Status Summary: Bank & Free Transfers
+            Container(
+              margin: const EdgeInsets.fromLTRB(
+                AppTokens.screenGutter,
+                AppTokens.space8,
+                AppTokens.screenGutter,
+                AppTokens.space12,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.space16,
+                vertical: AppTokens.space12,
+              ),
+              decoration: BoxDecoration(
+                color: colors.bgSurface,
+                borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                border: Border.all(color: colors.borderSubtle),
+              ),
               child: Row(
                 children: [
-                  _buildStrategyTab(TransferStrategy.optimal, 'Optimal (Auto)'),
-                  const SizedBox(width: 6.0),
-                  _buildStrategyTab(TransferStrategy.singleOnly, '1 Transfer'),
-                  const SizedBox(width: 6.0),
-                  _buildStrategyTab(TransferStrategy.multiOnly, 'Multi-Transfer'),
+                  Expanded(
+                    child: _buildMetric('In the bank', bankStr, colors.textPrimary, colors.textSecondary),
+                  ),
+                  Container(width: 1.0, height: 28.0, color: colors.borderSubtle),
+                  Expanded(
+                    child: _buildMetric(
+                      'Free transfers',
+                      '${squadState.freeTransfers} (max 5*)',
+                      colors.accent,
+                      colors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
 
-            // Horizon Selector (H1, H3, H5)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: 4.0),
-              child: Row(
+            // 2. Unified Optimiser Controls Card (Strategy + Horizon + Primary CTA)
+            Container(
+              margin: const EdgeInsets.fromLTRB(
+                AppTokens.screenGutter,
+                0,
+                AppTokens.screenGutter,
+                AppTokens.space12,
+              ),
+              padding: const EdgeInsets.all(AppTokens.space16),
+              decoration: BoxDecoration(
+                color: colors.bgSurface,
+                borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                border: Border.all(color: colors.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildHorizonTab(1, 'Horizon 1 (Next GW)'),
-                  const SizedBox(width: 8.0),
-                  _buildHorizonTab(3, 'Horizon 3'),
-                  const SizedBox(width: 8.0),
-                  _buildHorizonTab(5, 'Horizon 5'),
+                  Text(
+                    'Strategy',
+                    style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: AppTokens.space8),
+                  Container(
+                    padding: const EdgeInsets.all(AppTokens.space4),
+                    decoration: BoxDecoration(
+                      color: colors.bgBase,
+                      borderRadius: BorderRadius.circular(AppTokens.radiusChip),
+                      border: Border.all(color: colors.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildStrategyTab(TransferStrategy.optimal, 'Optimal (Auto)'),
+                        _buildStrategyTab(TransferStrategy.singleOnly, '1 Transfer'),
+                        _buildStrategyTab(TransferStrategy.multiOnly, 'Multi-Transfer'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  Row(
+                    children: [
+                      Text(
+                        'Planning window',
+                        style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+                      ),
+                      const SizedBox(width: AppTokens.space12),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(AppTokens.space4),
+                          decoration: BoxDecoration(
+                            color: colors.bgBase,
+                            borderRadius: BorderRadius.circular(AppTokens.radiusChip),
+                            border: Border.all(color: colors.borderSubtle),
+                          ),
+                          child: Row(
+                            children: [
+                              _buildHorizonTab(1, 'Next GW'),
+                              _buildHorizonTab(3, '3 GWs'),
+                              _buildHorizonTab(5, '5 GWs'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTokens.space16),
+                  AppButton(
+                    label: _recommendedMove == null ? 'Find Optimal Transfers' : 'Re-run Optimiser',
+                    isLoading: _isOptimizing,
+                    onPressed: _isOptimizing ? null : _runOptimiser,
+                  ),
                 ],
               ),
             ),
 
             if (_errorMessage != null)
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: 4.0),
+                margin: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: AppTokens.space4),
                 padding: const EdgeInsets.all(AppTokens.space12),
                 decoration: BoxDecoration(
-                  color: AppTokens.statusOut.withValues(alpha: 0.15),
+                  color: colors.statusError.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-                  border: Border.all(color: AppTokens.statusOut),
+                  border: Border.all(color: colors.statusError),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppTokens.statusOut, size: 20.0),
-                    const SizedBox(width: 8.0),
+                    Icon(Icons.error_outline_rounded, color: colors.statusError, size: 20.0),
+                    const SizedBox(width: AppTokens.space8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: AppTextStyles.caption.copyWith(color: AppTokens.statusOut),
+                        style: AppTextStyles.caption.copyWith(color: colors.statusError),
                       ),
                     ),
                   ],
                 ),
               ),
 
-            // Status Bar: Bank & Free Transfers
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: 6.0),
-              padding: const EdgeInsets.all(AppTokens.space12),
-              decoration: BoxDecoration(
-                color: AppTokens.bgSurface,
-                borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-                border: Border.all(color: AppTokens.borderSubtle),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildMetric('IN THE BANK', bankStr, AppTokens.goldPrimary),
-                  Container(width: 1.0, height: 28.0, color: AppTokens.borderSubtle),
-                  _buildMetric('FREE TRANSFERS', '${squadState.freeTransfers} (max 5*)', AppTokens.neonPrimary),
-                ],
-              ),
-            ),
-
             // Open VERIFY item flag per Spec §6.2 and Implementation Plan Sprint 10
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.screenGutter,
+                vertical: AppTokens.space4,
+              ),
               child: Text(
                 '*Free transfers bank up to 5 [VERIFY]. Wildcard/Free Hit preserves banked transfers [VERIFY].',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppTokens.textDisabled,
-                  fontSize: 10.5,
-                ),
+                style: AppTextStyles.caption.copyWith(color: colors.textDisabled),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -733,7 +791,7 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
             // Projected Squad Pitch Preview
             if (_recommendedMove != null) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: 8.0),
+                padding: const EdgeInsets.symmetric(horizontal: AppTokens.screenGutter, vertical: AppTokens.space8),
                 child: Text(
                   'PROJECTED LINEUP',
                   style: AppTextStyles.label.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.8),
@@ -745,24 +803,8 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
                 viceCaptain: _recommendedMove!.lineupResult.viceCaptain,
                 onPlayerTap: (p) => _openCandidatePicker(p),
               ),
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.all(AppTokens.screenGutter),
-                child: Center(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTokens.neonPrimary,
-                      side: const BorderSide(color: AppTokens.neonPrimary),
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                    ),
-                    icon: const Icon(Icons.bolt_rounded),
-                    label: const Text('Find Optimal Transfers'),
-                    onPressed: _runOptimiser,
-                  ),
-                ),
-              ),
             ],
-            const SizedBox(height: 24.0),
+            const SizedBox(height: AppTokens.space16),
           ],
         ),
       ),
@@ -770,6 +812,7 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
   }
 
   Widget _buildStrategyTab(TransferStrategy strat, String title) {
+    final colors = AppColors.of(context);
     final isSelected = _selectedStrategy == strat;
     return Expanded(
       child: GestureDetector(
@@ -783,21 +826,18 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
           }
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
+          padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
           decoration: BoxDecoration(
-            color: isSelected ? AppTokens.goldPrimary.withValues(alpha: 0.15) : AppTokens.bgSurface,
-            borderRadius: BorderRadius.circular(AppTokens.radiusChip),
-            border: Border.all(
-              color: isSelected ? AppTokens.goldPrimary : AppTokens.borderSubtle,
-            ),
+            color: isSelected ? colors.bgElevated : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTokens.radiusSubtle),
+            border: isSelected ? Border.all(color: colors.borderSubtle) : null,
           ),
           child: Center(
             child: Text(
               title,
-              style: TextStyle(
-                color: isSelected ? AppTokens.goldPrimary : AppTokens.textSecondary,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 11.5,
+              style: AppTextStyles.caption.copyWith(
+                color: isSelected ? colors.accent : colors.textSecondary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -807,6 +847,7 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
   }
 
   Widget _buildHorizonTab(int h, String title) {
+    final colors = AppColors.of(context);
     final isSelected = _selectedHorizon == h;
     return Expanded(
       child: GestureDetector(
@@ -823,21 +864,18 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
           }
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
+          padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
           decoration: BoxDecoration(
-            color: isSelected ? AppTokens.neonPrimary.withValues(alpha: 0.15) : AppTokens.bgSurface,
-            borderRadius: BorderRadius.circular(AppTokens.radiusChip),
-            border: Border.all(
-              color: isSelected ? AppTokens.neonPrimary : AppTokens.borderSubtle,
-            ),
+            color: isSelected ? colors.bgElevated : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTokens.radiusSubtle),
+            border: isSelected ? Border.all(color: colors.borderSubtle) : null,
           ),
           child: Center(
             child: Text(
-              'H$h',
-              style: TextStyle(
-                color: isSelected ? AppTokens.neonPrimary : AppTokens.textSecondary,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 12.0,
+              title,
+              style: AppTextStyles.caption.copyWith(
+                color: isSelected ? colors.accent : colors.textSecondary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -992,24 +1030,20 @@ class _TransferLabScreenState extends ConsumerState<TransferLabScreen> {
     );
   }
 
-  Widget _buildMetric(String label, String value, Color color) {
+  Widget _buildMetric(String label, String value, Color color, Color labelColor) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: AppTextStyles.label.copyWith(
-            fontSize: 10.0,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-          ),
+          style: AppTextStyles.caption.copyWith(color: labelColor),
         ),
-        const SizedBox(height: 2.0),
+        const SizedBox(height: AppTokens.space2),
         Text(
           value,
           style: AppTextStyles.numeric.copyWith(
             color: color,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             fontSize: 16.0,
           ),
         ),

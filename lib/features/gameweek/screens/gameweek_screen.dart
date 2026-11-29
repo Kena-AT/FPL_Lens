@@ -357,11 +357,10 @@ class _GameweekScreenState extends ConsumerState<GameweekScreen> {
     final fixturesAsync = ref.watch(gameweekFixturesProvider(activeGw));
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
       appBar: AppBar(
-        title: Text('Gameweek $activeGw', style: AppTextStyles.title),
+        title: Text('Gameweek $activeGw'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTokens.textPrimary),
+          icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
       ),

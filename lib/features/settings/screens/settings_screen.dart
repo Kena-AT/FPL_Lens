@@ -249,11 +249,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = authState.user;
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
       appBar: AppBar(
-        title: const Text('Settings', style: AppTextStyles.title),
+        title: const Text('Settings'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTokens.textPrimary),
+          icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
       ),

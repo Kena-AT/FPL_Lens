@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../theme/text_styles.dart';
 import '../theme/tokens.dart';
 
@@ -26,38 +27,42 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     Color valueColor;
     Widget? trendIcon;
 
     switch (variant) {
       case StatTileVariant.positive:
-        valueColor = AppTokens.statusAvailable;
-        trendIcon = const Icon(
+        valueColor = colors.statusOk;
+        trendIcon = Icon(
           Icons.arrow_upward_rounded,
           size: 18,
-          color: AppTokens.statusAvailable,
+          color: colors.statusOk,
         );
         break;
       case StatTileVariant.negative:
-        valueColor = AppTokens.statusOut;
-        trendIcon = const Icon(
+        valueColor = colors.statusError;
+        trendIcon = Icon(
           Icons.arrow_downward_rounded,
           size: 18,
-          color: AppTokens.statusOut,
+          color: colors.statusError,
         );
         break;
       case StatTileVariant.standard:
-        valueColor = AppTokens.textPrimary;
+        valueColor = colors.textPrimary;
         trendIcon = null;
         break;
     }
 
     final content = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 14.0),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.space12,
+        vertical: AppTokens.space12,
+      ),
       decoration: BoxDecoration(
-        color: AppTokens.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-        border: Border.all(color: AppTokens.borderSubtle),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,7 +70,7 @@ class StatTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: AppTextStyles.label,
+            style: AppTextStyles.label.copyWith(color: colors.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

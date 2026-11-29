@@ -37,9 +37,13 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgBase,
         foregroundColor: colors.textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextStyles.title,
+        titleSpacing: AppTokens.screenGutter,
+        toolbarHeight: 56.0,
+        titleTextStyle: AppTextStyles.title.copyWith(color: colors.textPrimary),
       ),
       dividerTheme: DividerThemeData(
         color: colors.borderSubtle,
@@ -100,9 +104,13 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgBase,
         foregroundColor: colors.textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextStyles.title,
+        titleSpacing: AppTokens.screenGutter,
+        toolbarHeight: 56.0,
+        titleTextStyle: AppTextStyles.title.copyWith(color: colors.textPrimary),
       ),
       dividerTheme: DividerThemeData(
         color: colors.borderSubtle,
