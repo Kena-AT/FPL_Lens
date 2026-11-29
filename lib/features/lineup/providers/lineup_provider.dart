@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/engine/layer2/lineup_engine_v2.dart';
 import '../../../core/optimiser/lineup_optimiser.dart';
 import '../../../core/optimiser/player_candidate.dart';
 import '../../../core/storage/app_database.dart';
@@ -215,10 +216,21 @@ class LineupNotifier extends StateNotifier<LineupState> {
       // Build User's Current FPL Lineup
       final currentLineup = _buildCurrentLineup(squadState.squad, candidates);
 
-      // Run pure Dart optimiser for recommended lineup
-      var recommendedLineup = LineupOptimiser.optimizeLineup(
+      // Run pure Dart Layer 2 v2 exact engine for recommended lineup
+      final v2Res = LineupEngineV2.optimize(
         candidates,
-        forceFallback: forceFallback,
+        topK: forceFallback ? 1 : LineupEngineV2.defaultTopK,
+      );
+      var recommendedLineup = LineupResult(
+        startingXi: v2Res.startingXi,
+        captain: v2Res.captain,
+        viceCaptain: v2Res.viceCaptain,
+        bench: v2Res.bench,
+        formation: v2Res.formation,
+        totalExpectedPoints: double.parse(v2Res.expectedPoints.toStringAsFixed(1)),
+        captaincyScore: v2Res.captain.xp,
+        benchOrderScore: 0.0,
+        isQuickModeFallback: forceFallback,
       );
 
       // Handle manual overrides if set
@@ -273,7 +285,7 @@ class LineupNotifier extends StateNotifier<LineupState> {
                 captainFplId: drift.Value(active.captain.fplId),
                 viceCaptainFplId: drift.Value(active.viceCaptain.fplId),
                 projectedTotalPoints: drift.Value(active.totalExpectedPoints),
-                modelVersion: const drift.Value('v1.5'),
+                modelVersion: const drift.Value('v2.0.0'),
                 projectionRunId: drift.Value('run_${DateTime.now().millisecondsSinceEpoch}'),
                 computedAt: drift.Value(DateTime.now()),
               ),

@@ -33,6 +33,7 @@ from fpl_lens.engine.types import (
     TeamStrength,
 )
 from fpl_lens.logging import logger
+from fpl_lens.rules.rules_table import RULES_TABLE_VERSION
 
 DEFAULT_MODEL_VERSION = "xp-v1.5.0"
 
@@ -351,13 +352,20 @@ def _publish_bundle(
     """Generates the JSON document bundle and persists to published_projections table."""
     players_dict: dict[int, list[dict[str, Any]]] = {}
     for p in projections:
+        p_zero = max(0.0, 1.0 - float(p.p_start) - float(p.p_sub))
+        p_play = max(0.0, 1.0 - p_zero)
+        xp_val = float(p.components.expected_points)
+        xp_given_play = (xp_val / p_play) if p_play > 1e-6 else 0.0
         players_dict.setdefault(p.player_fpl_id, []).append(
             {
                 "fixture_fpl_id": p.fixture_fpl_id,
-                "expected_points": round(float(p.components.expected_points), 2),
+                "expected_points": round(xp_val, 2),
+                "xp_given_play": round(xp_given_play, 2),
                 "availability": round(float(p.availability), 2),
                 "p_start": round(float(p.p_start), 2),
                 "p_sub": round(float(p.p_sub), 2),
+                "p_zero": round(p_zero, 2),
+                "p_play": round(p_play, 2),
                 "p_60_plus_given_start": round(float(p.p_60_plus_given_start), 2),
                 "expected_minutes": round(float(p.expected_minutes), 1),
                 "exp_goals": round(float(p.components.exp_goals), 3),
@@ -379,6 +387,7 @@ def _publish_bundle(
     bundle = {
         "gameweek": gameweek,
         "model_version": model_version,
+        "rules_version": RULES_TABLE_VERSION,
         "input_hash": input_hash.hex(),
         "inputs_as_of": inputs_as_of.isoformat(),
         "generated_at": datetime.now(UTC).isoformat(),
