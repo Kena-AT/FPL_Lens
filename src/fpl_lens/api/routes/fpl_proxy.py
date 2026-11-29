@@ -179,7 +179,7 @@ async def get_team_squad(
         latest_stmt: Any = (
             select(Gameweek.id)
             .where(
-                Gameweek.deadline_time <= now,
+                cast(ColumnElement[bool], Gameweek.deadline_time <= now),
                 cast(ColumnElement[bool], Gameweek.id <= 38),
             )
             .order_by(Gameweek.deadline_time.desc())
