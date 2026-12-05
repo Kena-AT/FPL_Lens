@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' as drift;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/engine/layer2/lineup_engine_v2.dart';
 import '../../../core/optimiser/lineup_optimiser.dart';
@@ -7,6 +8,23 @@ import '../../../core/storage/app_database.dart';
 import '../../../data/models/fpl_models.dart';
 import '../../../data/repositories/fpl_repository.dart';
 import '../../squad/providers/squad_provider.dart';
+
+class _LineupWorkerParams {
+  final List<PlayerCandidate> candidates;
+  final int topK;
+
+  const _LineupWorkerParams({
+    required this.candidates,
+    required this.topK,
+  });
+}
+
+LineupV2Result _runLineupOptimizeWorker(_LineupWorkerParams params) {
+  return LineupEngineV2.optimize(
+    params.candidates,
+    topK: params.topK,
+  );
+}
 
 class LineupState {
   final int? selectedGameweek;
@@ -216,10 +234,11 @@ class LineupNotifier extends StateNotifier<LineupState> {
       // Build User's Current FPL Lineup
       final currentLineup = _buildCurrentLineup(squadState.squad, candidates);
 
-      // Run pure Dart Layer 2 v2 exact engine for recommended lineup
-      final v2Res = LineupEngineV2.optimize(
-        candidates,
-        topK: forceFallback ? 1 : LineupEngineV2.defaultTopK,
+      // Run pure Dart Layer 2 v2 exact engine on a background isolate
+      final topK = forceFallback ? 1 : LineupEngineV2.defaultTopK;
+      final v2Res = await compute(
+        _runLineupOptimizeWorker,
+        _LineupWorkerParams(candidates: candidates, topK: topK),
       );
       var recommendedLineup = LineupResult(
         startingXi: v2Res.startingXi,

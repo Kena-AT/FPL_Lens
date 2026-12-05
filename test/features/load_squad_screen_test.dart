@@ -86,7 +86,8 @@ void main() {
   }
 
   testWidgets('LoadSquadScreen displays loading line filling up without listing process steps', (tester) async {
-    when(() => mockFplRepo.getEntry(any())).thenAnswer((_) async => Completer<EntryModel>().future);
+    when(() => mockFplRepo.getEntry(any(), force: any(named: 'force')))
+        .thenAnswer((_) async => Completer<EntryModel>().future);
 
     await tester.pumpWidget(
       buildTestApp(),

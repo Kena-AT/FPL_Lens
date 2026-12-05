@@ -91,11 +91,8 @@ class _LineupScreenState extends ConsumerState<LineupScreen> {
     if (!squadState.hasSquad || squadState.squad.length != 15) {
       if (squadState.isLoading) {
         return Scaffold(
-          backgroundColor: AppTokens.bgBase,
           appBar: AppBar(
-            title: Text('Gameweek $selectedGw Lineup', style: AppTextStyles.headline),
-            backgroundColor: AppTokens.bgBase,
-            elevation: 0,
+            title: Text('Gameweek $selectedGw Lineup'),
           ),
           body: const Center(
             child: CircularProgressIndicator(color: AppTokens.neonPrimary),
@@ -103,11 +100,8 @@ class _LineupScreenState extends ConsumerState<LineupScreen> {
         );
       }
       return Scaffold(
-        backgroundColor: AppTokens.bgBase,
         appBar: AppBar(
-          title: Text('Gameweek $selectedGw Lineup', style: AppTextStyles.headline),
-          backgroundColor: AppTokens.bgBase,
-          elevation: 0,
+          title: Text('Gameweek $selectedGw Lineup'),
         ),
         body: Center(
           child: EmptyState(
@@ -128,22 +122,23 @@ class _LineupScreenState extends ConsumerState<LineupScreen> {
     final result = lineupState.result;
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
       appBar: AppBar(
         title: DropdownButtonHideUnderline(
           child: DropdownButton<int>(
             value: selectedGw,
-            dropdownColor: AppTokens.bgElevated,
-            icon: const Icon(Icons.arrow_drop_down_rounded, color: AppTokens.goldPrimary, size: 28),
+            dropdownColor: Theme.of(context).colorScheme.surface,
+            icon: Icon(Icons.arrow_drop_down_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
             items: [
               for (int w = latestGw; w >= 1; w--)
                 DropdownMenuItem<int>(
                   value: w,
                   child: Text(
                     w == latestGw ? 'Gameweek $w (Latest)' : 'Gameweek $w',
-                    style: AppTextStyles.headline.copyWith(
-                      fontSize: 16.0,
-                      color: w == selectedGw ? AppTokens.goldPrimary : AppTokens.textPrimary,
+                    style: AppTextStyles.title.copyWith(
+                      fontSize: 18.0,
+                      color: w == selectedGw
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -155,8 +150,6 @@ class _LineupScreenState extends ConsumerState<LineupScreen> {
             },
           ),
         ),
-        backgroundColor: AppTokens.bgBase,
-        elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.grid_on_rounded, color: AppTokens.goldPrimary),

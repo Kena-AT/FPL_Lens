@@ -244,28 +244,33 @@ class PlayerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppTokens.space2),
                     if (priceSource != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: priceStatusIsConfirm
-                              ? AppTokens.statusDoubtful.withValues(alpha: 0.15)
-                              : AppTokens.bgElevated,
-                          borderRadius: BorderRadius.circular(4),
-                          border: priceStatusIsConfirm
-                              ? Border.all(color: AppTokens.statusDoubtful.withValues(alpha: 0.5))
-                              : null,
-                        ),
-                        child: Text(
-                          priceSource!,
-                          style: AppTextStyles.caption.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: priceStatusIsConfirm
-                                ? AppTokens.statusDoubtful
-                                : AppTokens.textSecondary,
-                          ),
-                        ),
-                      ),
+                      priceStatusIsConfirm
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppTokens.space8,
+                                vertical: AppTokens.space2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTokens.statusDoubtful.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(AppTokens.radiusSubtle),
+                                border: Border.all(
+                                  color: AppTokens.statusDoubtful.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Text(
+                                priceSource!,
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTokens.statusDoubtful,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              priceSource!,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppTokens.textDisabled,
+                              ),
+                            ),
                   ],
                 ),
               ),

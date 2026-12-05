@@ -129,12 +129,15 @@ class SquadNotifier extends StateNotifier<SquadState> {
     // 1. Watch squad players stream from Drift immediately
     _squadSub = _db.watchSquadPlayers().listen((players) async {
       if (!mounted) return;
-      final unconfirmed = await _db.getUnconfirmedPricesCount();
+      final results = await Future.wait([
+        _db.getUnconfirmedPricesCount(),
+        _db.getTransferHistory(),
+        _db.getGameweekHistory(),
+      ]);
       if (!mounted) return;
-      final transfers = await _db.getTransferHistory();
-      if (!mounted) return;
-      final gwHistory = await _db.getGameweekHistory();
-      if (!mounted) return;
+      final unconfirmed = results[0] as int;
+      final transfers = results[1] as List<TransferHistoryTableData>;
+      final gwHistory = results[2] as List<GameweekHistoryTableData>;
 
       // Never prematurely mark as completed while a loading sequence is active
       final newStep = state.isLoading
@@ -179,18 +182,21 @@ class SquadNotifier extends StateNotifier<SquadState> {
 
   Future<void> _hydratePreferences() async {
     try {
-      final bankStr = await _db.getPreference('squad_bank_tenths');
+      final prefs = await Future.wait([
+        _db.getPreference('squad_bank_tenths'),
+        _db.getPreference('squad_value_tenths'),
+        _db.getPreference('squad_free_transfers'),
+        _db.getPreference('current_gw_json'),
+        _db.getPreference('next_gw_json'),
+        _db.getPreference('last_sync_time'),
+      ]);
       if (!mounted) return;
-      final valStr = await _db.getPreference('squad_value_tenths');
-      if (!mounted) return;
-      final ftStr = await _db.getPreference('squad_free_transfers');
-      if (!mounted) return;
-      final curGwJson = await _db.getPreference('current_gw_json');
-      if (!mounted) return;
-      final nextGwJson = await _db.getPreference('next_gw_json');
-      if (!mounted) return;
-      final syncStr = await _db.getPreference('last_sync_time');
-      if (!mounted) return;
+      final bankStr = prefs[0];
+      final valStr = prefs[1];
+      final ftStr = prefs[2];
+      final curGwJson = prefs[3];
+      final nextGwJson = prefs[4];
+      final syncStr = prefs[5];
 
       GameweekMetadata? curGw;
       GameweekMetadata? nextGw;
@@ -205,14 +211,21 @@ class SquadNotifier extends StateNotifier<SquadState> {
         } catch (_) {}
       }
 
+      final lastSync = syncStr != null ? DateTime.tryParse(syncStr) : null;
       state = state.copyWith(
         bankTenths: bankStr != null ? int.tryParse(bankStr) : null,
         squadValueTenths: valStr != null ? int.tryParse(valStr) : null,
         freeTransfers: ftStr != null ? int.tryParse(ftStr) : null,
         currentGameweek: curGw,
         nextGameweek: nextGw,
-        lastSyncTime: syncStr != null ? DateTime.tryParse(syncStr) : null,
+        lastSyncTime: lastSync,
       );
+
+      // Always ping on launch to discover the current team and newest gameweek
+      final teamId = await _secureStore.getFplTeamId();
+      if (teamId != null && mounted && !state.isLoading) {
+        Future.microtask(() => refreshSquad(force: true));
+      }
     } catch (_) {}
   }
 
@@ -233,7 +246,7 @@ class SquadNotifier extends StateNotifier<SquadState> {
     // --- STEP 1: Team details ---
     EntryModel? entry;
     try {
-      entry = await _fplRepo.getEntry(teamId);
+      entry = await _fplRepo.getEntry(teamId, force: force);
       state = state.copyWith(
         entry: entry,
         step: SquadLoadingStep.step2SquadPicks,
@@ -254,17 +267,25 @@ class SquadNotifier extends StateNotifier<SquadState> {
     CurrentGameweekResponse? currentGwResp;
     List<TransferItemModel> rawTransfers = [];
     try {
-      currentGwResp = await _fplRepo.getCurrentGameweek();
+      final gwAndTransfers = await Future.wait([
+        _fplRepo.getCurrentGameweek(),
+        _fplRepo.getTransfers(teamId),
+      ]);
+      currentGwResp = gwAndTransfers[0] as CurrentGameweekResponse;
+      rawTransfers = gwAndTransfers[1] as List<TransferItemModel>;
+
       final effectiveGw = (currentGwResp.current?.id != null && currentGwResp.current!.id <= 38)
           ? currentGwResp.current!.id
           : null;
       squadResp = await _fplRepo.getSquad(teamId, gw: effectiveGw, force: force);
 
-      // Also fetch transfers for price derivation
-      rawTransfers = await _fplRepo.getTransfers(teamId);
-
-      // Search all players to get names and positions (limit 1000 covers full Premier League)
-      final playersSearch = await _fplRepo.searchPlayers('', limit: 1000);
+      // Only download full 1000-player catalog if any pick lacks enriched metadata
+      final needsCatalog = squadResp.picks.any(
+        (p) => p.webName == null || p.webName!.startsWith('Player '),
+      );
+      final playersSearch = needsCatalog
+          ? await _fplRepo.searchPlayers('', limit: 1000)
+          : const <Map<String, dynamic>>[];
       final playerInfoMap = {
         for (final p in playersSearch) (p['fpl_id'] as int): p,
       };
@@ -276,6 +297,7 @@ class SquadNotifier extends StateNotifier<SquadState> {
       };
 
       final companionList = <SquadPlayersTableCompanion>[];
+      final priceUpserts = <Future<void>>[];
 
       for (int i = 0; i < squadResp.picks.length; i++) {
         final pick = squadResp.picks[i];
@@ -299,12 +321,13 @@ class SquadNotifier extends StateNotifier<SquadState> {
           isUserConfirmed: saved?.isConfirmed,
         );
 
-        // Upsert purchase price record
-        await _db.upsertPurchasePrice(
-          playerFplId: pick.element,
-          purchasePriceTenths: derived.purchasePriceTenths,
-          source: derived.priceSource,
-          isConfirmed: derived.isConfirmed,
+        priceUpserts.add(
+          _db.upsertPurchasePrice(
+            playerFplId: pick.element,
+            purchasePriceTenths: derived.purchasePriceTenths,
+            source: derived.priceSource,
+            isConfirmed: derived.isConfirmed,
+          ),
         );
 
         companionList.add(
@@ -329,8 +352,11 @@ class SquadNotifier extends StateNotifier<SquadState> {
         );
       }
 
-      // Commit squad to Drift
-      await _db.replaceSquad(companionList);
+      // Commit squad and purchase price updates concurrently to Drift
+      await Future.wait([
+        ...priceUpserts,
+        _db.replaceSquad(companionList),
+      ]);
 
       final bank = (squadResp.entryHistory?['bank'] as int?) ?? 0;
       final value = (squadResp.entryHistory?['value'] as int?) ?? 1000;

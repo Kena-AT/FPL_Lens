@@ -39,9 +39,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
     final latestGw = gameweeks.isNotEmpty ? gameweeks.first : null;
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
       appBar: AppBar(
-        title: const Text('History', style: AppTextStyles.title),
+        title: const Text('History'),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppTokens.neonPrimary,

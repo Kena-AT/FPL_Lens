@@ -90,6 +90,16 @@ class GlassContainer extends StatelessWidget {
               ]
             : null);
 
+    final innerCard = Container(
+      decoration: BoxDecoration(
+        color: effectiveColor,
+        borderRadius: effectiveRadius,
+        border: effectiveBorder,
+      ),
+      padding: padding,
+      child: child,
+    );
+
     return Container(
       width: width,
       height: height,
@@ -99,21 +109,15 @@ class GlassContainer extends StatelessWidget {
         borderRadius: effectiveRadius,
         boxShadow: effectiveShadows,
       ),
-      child: ClipRRect(
-        borderRadius: effectiveRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            decoration: BoxDecoration(
-              color: effectiveColor,
+      child: blur > 0
+          ? ClipRRect(
               borderRadius: effectiveRadius,
-              border: effectiveBorder,
-            ),
-            padding: padding,
-            child: child,
-          ),
-        ),
-      ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: innerCard,
+              ),
+            )
+          : innerCard,
     );
   }
 }

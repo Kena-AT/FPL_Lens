@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/formatting/app_formatters.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -27,6 +28,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final squadState = ref.watch(squadNotifierProvider);
     final players = squadState.squad;
 
@@ -39,9 +41,9 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
         : (totalSquadValueTenths > 0 ? totalSquadValueTenths : 1000);
 
     return Scaffold(
-      backgroundColor: AppTokens.bgBase,
+      backgroundColor: colors.bgBase,
       appBar: AppBar(
-        title: const Text('Squad', style: AppTextStyles.title),
+        title: Text('Squad', style: AppTextStyles.title.copyWith(color: colors.textPrimary)),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -53,7 +55,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
                   SnackBar(
                     content: Text(notice),
                     duration: const Duration(seconds: 2),
-                    backgroundColor: AppTokens.bgElevated,
+                    backgroundColor: colors.bgElevated,
                   ),
                 );
               }
@@ -73,6 +75,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
               children: [
                 // View Switcher (Pitch / List) & Freshness
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.screenGutter,
                     vertical: AppTokens.space8,
@@ -81,8 +84,11 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
                     color: AppTokens.bgSurface,
                     border: Border(bottom: BorderSide(color: AppTokens.borderSubtle)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppTokens.space8,
+                    runSpacing: AppTokens.space8,
                     children: [
                       SegmentedButton<SquadViewMode>(
                         segments: const [
@@ -128,7 +134,7 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
                   ),
                   color: AppTokens.bgSurface,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         'Value: ${AppFormatters.formatMoneyTenths(effectiveSquadValue)}',
@@ -191,18 +197,19 @@ class _SquadScreenState extends ConsumerState<SquadScreen> {
   }
 
   Widget _buildGroupHeader(String title, int count) {
+    final colors = AppColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.screenGutter,
-        vertical: AppTokens.space8,
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.screenGutter,
+        AppTokens.space16,
+        AppTokens.screenGutter,
+        AppTokens.space8,
       ),
-      color: AppTokens.bgBase,
+      color: colors.bgBase,
       child: Text(
-        '$title ($count)'.toUpperCase(),
+        '$title ($count)',
         style: AppTextStyles.label.copyWith(
-          fontSize: 11,
-          letterSpacing: 1.1,
-          color: AppTokens.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );
